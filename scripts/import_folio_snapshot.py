@@ -330,7 +330,7 @@ def main() -> int:
         "--mode",
         choices=("create", "refresh", "resume"),
         default="create",
-        help="create files, refresh matching stable addresses, or resume by verifying existing content",
+        help="create files, refresh matching source or path identities, or resume by verifying existing content",
     )
     parser.add_argument("--report", type=Path, help="Optional new JSON report path outside the source snapshot")
     args = parser.parse_args()

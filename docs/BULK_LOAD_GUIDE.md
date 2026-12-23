@@ -13,6 +13,16 @@ This guide transfers selected Markdown notes into an isolated Folio workspace. T
 
 See [Dependencies and requirements](../DEPENDENCIES.md) and [Data handling](DATA_HANDLING.md).
 
+## Choose the operation
+
+| Situation | Workspace | Procedure |
+| --- | --- | --- |
+| First load of an approved note set | Empty registered candidate | Review a `folio_bulk_load.py` plan, then execute it without `--resume`. |
+| New notes or changed content after a completed source-wiki ingest | Existing registered workspace | Export only the reviewed change paths, use `import_folio_snapshot.py --mode refresh`, then run the full intended manifest with `--resume --refresh-projection`. |
+| Rename or deletion | Existing workspace | Use a separately reviewed identity-preserving workflow. The ordinary refresh procedure does not rename or delete files. |
+
+An ordinary update reuses the existing registered workspace. Do not start a fresh workspace for a routine addition or content change. Keep source capture and wiki ingestion independent from Folio.
+
 ## 1. Prepare the manifest
 
 Use a UTF-8 text file with one case-sensitive Markdown path per line, relative to the source vault root. Blank lines and lines beginning with `#` are ignored.
@@ -106,16 +116,30 @@ For an approved additive update, include the complete intended note set in the m
 Use this procedure after the normal source-wiki ingest has completed and its transaction report identifies the new or modified Markdown paths. The source workflow remains authoritative. Do not infer the update set by scanning the vault. Review and approve the exact Folio update paths before exporting them. Keep each batch within the limits above.
 
 1. **Prepare the change set.** Include newly created and modified notes. Keep renames and deletions in a separate review because the importer does not remove old Folio files. Retain the complete intended Folio note set as a separate manifest for projection refresh and final verification.
-2. **Prepare the private snapshot.** Export the approved change set to a local Markdown snapshot outside the source vault, Git, and synchronized folders. Review its exact paths, sizes, and hashes. The Folio snapshot importer consumes Markdown files under `--source-root`.
+2. **Prepare the private snapshot.** Put the exact approved delta paths in a manifest, then create and materialize an export bundle outside the source vault, Git, and synchronized folders. Review its exact paths, sizes, and hashes. Keep each delta batch within the exporter and importer limits.
+
+   ```bash
+   DELTA_MANIFEST="/path/to/reviewed-update-paths.txt"
+   UPDATE_BUNDLE="/private/tmp/folio-update-bundle.json"
+   UPDATE_SNAPSHOT="/private/tmp/folio-update-snapshot"
+
+   uv run --python 3.12 python scripts/export_candidates.py \
+     --vault "$VAULT_ROOT" \
+     --candidates "$DELTA_MANIFEST" \
+     --output "$UPDATE_BUNDLE"
+
+   uv run --python 3.12 python scripts/materialize_export_bundle.py \
+     --bundle "$UPDATE_BUNDLE" \
+     --output "$UPDATE_SNAPSHOT"
+   ```
 3. **Confirm destination identity.** Select the existing registered Folio workspace. Read its current identity and `baseIRI`, check for ID drift, and confirm the target paths correspond to the intended existing resources. An update reuses the registered workspace. Do not create another workspace just to apply an ordinary update.
 4. **Apply the change set.** Read the current Folio files at the approved paths and compare them with the private snapshots. For source notes with `address` or `id`, confirm that identifier matches Folio's current copy. When the source has no identifier, the importer requires Folio's current resource IRI to match the configured `baseIRI` plus the URL-encoded workspace path without `.md`. It checks that this IRI remains the same after writing. Approve replacing each Folio copy with its source snapshot. The importer has no plan-only mode and writes during this step. Run it with `--mode refresh`. It creates paths that do not yet exist and replaces existing paths only after the identity check. Review the report and require zero failures, uncertain outcomes, unattempted paths, readback mismatches, or validation findings.
 
    ```bash
-   UPDATE_SNAPSHOT="/path/to/private/update-snapshot"
    UPDATE_REPORT="/private/tmp/folio-update-report.json"
 
    uv run --python 3.12 python scripts/import_folio_snapshot.py \
-     --endpoint "$MCP_ENDPOINT" \
+     --endpoint "$ENDPOINT" \
      --workspace "$WORKSPACE_IRI" \
      --source-root "$UPDATE_SNAPSHOT" \
      --mode refresh \
@@ -141,7 +165,7 @@ Use this procedure after the normal source-wiki ingest has completed and its tra
      --vault-root "$VAULT_ROOT" \
      --manifest "$FULL_MANIFEST" \
      --plan "$FULL_PLAN" \
-     --endpoint "$MCP_ENDPOINT" \
+     --endpoint "$ENDPOINT" \
      --workspace-iri "$WORKSPACE_IRI" \
      --resume \
      --refresh-projection \

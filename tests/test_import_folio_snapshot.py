@@ -50,10 +50,30 @@ class ImportSnapshotTests(unittest.TestCase):
             {"wiki/hot.md": "https://example.test/base/wiki/hot"},
         )
 
+    def test_refresh_accepts_a_missing_path_id_when_the_resource_iri_matches(self) -> None:
+        client = FakeFolioClient(
+            {"wiki/hot.md": "---\ntitle: Hot\n---\n# Old\n"},
+            {"wiki/hot.md": "https://example.test/base/wiki/hot"},
+        )
+        notes = [{"path": "wiki/hot.md", "content": "---\ntitle: Hot\n---\n# New\n"}]
+        self.assertEqual(
+            existing_snapshot_paths(client, notes, "https://example.test/base/"),
+            {"wiki/hot.md": "https://example.test/base/wiki/hot"},
+        )
+
     def test_refresh_rejects_a_path_id_that_does_not_match_the_target_path(self) -> None:
         client = FakeFolioClient(
             {"wiki/hot.md": "---\nid: /wiki/other\n---\n# Old\n"},
             {"wiki/hot.md": "https://example.test/base/wiki/hot"},
+        )
+        notes = [{"path": "wiki/hot.md", "content": "---\ntitle: Hot\n---\n# New\n"}]
+        with self.assertRaisesRegex(FolioMcpError, "path identity mismatch"):
+            existing_snapshot_paths(client, notes, "https://example.test/base/")
+
+    def test_refresh_rejects_a_path_id_with_a_different_resource_iri(self) -> None:
+        client = FakeFolioClient(
+            {"wiki/hot.md": "---\nid: /wiki/hot\n---\n# Old\n"},
+            {"wiki/hot.md": "https://example.test/other/wiki/hot"},
         )
         notes = [{"path": "wiki/hot.md", "content": "---\ntitle: Hot\n---\n# New\n"}]
         with self.assertRaisesRegex(FolioMcpError, "path identity mismatch"):

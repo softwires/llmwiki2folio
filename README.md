@@ -9,6 +9,7 @@ The source vault remains authoritative. This project creates or updates a separa
 - A manifest-based planner and one-way bulk loader
 - A headless Folio MCP daemon helper
 - MCP helpers for importing and verifying note snapshots
+- A validated export-bundle materializer for private refresh snapshots
 - Path-to-IRI inventory and stable identity-map builders
 - A deterministic Obsidian wikilink projection generator
 - A result formatter that deduplicates search sections and separates wiki and inbox results
@@ -26,8 +27,7 @@ See [Dependencies and requirements](DEPENDENCIES.md). The Python tools use only 
 4. Start the optional headless MCP daemon, execute the reviewed plan, then stop the daemon.
 5. Review the report and require exact readbacks, a complete identity inventory, valid projection results, no ID drift, and no warning or violation findings.
 
-The detailed procedure, limits, and recovery guidance are in the [bulk-load guide](docs/BULK_LOAD_GUIDE.md).
-The guide also covers an optional vector-index readiness check before semantic retrieval evaluation.
+The [bulk-load guide](docs/BULK_LOAD_GUIDE.md) explains both first-time loads into an empty candidate and approved updates to an existing workspace. It also covers recovery, limits, and optional semantic-search readiness.
 
 ## Plan an import
 
