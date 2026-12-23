@@ -1,6 +1,6 @@
 # LLM Wiki to Folio
 
-Utilities for loading a reviewed set of Markdown notes into an isolated Folio workspace. The workflow preserves source files, checks content before and after transfer, maps current Folio resource identities, and can project supported Obsidian path wikilinks into the workspace graph.
+Utilities for loading a reviewed set of Markdown notes into an isolated [Folio](https://semvia.io/folio) workspace, Semvia's desktop knowledge-graph app. The workflow preserves source files, checks content before and after transfer, maps current Folio resource identities, and can project supported Obsidian path wikilinks into the workspace graph.
 
 The source vault remains authoritative. This project creates or updates a separate Folio derivative. It does not write Folio changes back to the source vault.
 
@@ -58,7 +58,5 @@ Do not commit note bodies, source snapshots, private path manifests, local Folio
 ## License
 
 No license is included yet. Public visibility alone does not grant permission to reuse the code.
-
-The reusable [Folio query skill](docs/FOLIO_LLM_SKILL.md) helps an assistant choose semantic search for prose questions and SPARQL for exact graph questions. It adapts to the selected workspace's own schema and documents installation and usage examples.
 
 The reusable [Folio query skill](docs/FOLIO_LLM_SKILL.md) helps an assistant choose semantic search for prose questions and SPARQL for exact graph questions. It adapts to the selected workspace's own schema and documents installation and usage examples.
