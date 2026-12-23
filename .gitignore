@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.mcp.json
+sem.json
+context.jsonld
+*.token
+*.log
+*-plan.json
+*-report.json
+source-snapshot*/
+approved-paths*.txt
+private-paths*.mdpaths

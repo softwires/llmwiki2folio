@@ -1,0 +1,6 @@
+[project]
+name = "llmwiki2folio"
+version = "0.1.0"
+description = "Manifest-based Markdown bulk loading and link projection for Folio"
+requires-python = ">=3.12"
+dependencies = []
