@@ -101,6 +101,59 @@ After an interruption, inspect the candidate through Folio and compare it with t
 
 For an approved additive update, include the complete intended note set in the manifest, use `--resume`, and add `--refresh-projection`. Existing notes must match the snapshot. The loader replaces only an existing generated projection that has not changed since preflight.
 
+## Update an existing workspace after a wiki ingest
+
+Use this procedure after the normal source-wiki ingest has completed and its transaction report identifies the new or modified Markdown paths. The source workflow remains authoritative. Do not infer the update set by scanning the vault. Review and approve the exact Folio update paths before exporting them. Keep each batch within the limits above.
+
+1. **Prepare the change set.** Include newly created and modified notes. Keep renames and deletions in a separate review because the importer does not remove old Folio files. Retain the complete intended Folio note set as a separate manifest for projection refresh and final verification.
+2. **Prepare the private snapshot.** Export the approved change set to a local Markdown snapshot outside the source vault, Git, and synchronized folders. Review its exact paths, sizes, and hashes. The Folio snapshot importer consumes Markdown files under `--source-root`.
+3. **Confirm destination identity.** Select the existing registered Folio workspace. Read its current identity and `baseIRI`, check for ID drift, and confirm the target paths correspond to the intended existing resources. An update reuses the registered workspace. Do not create another workspace just to apply an ordinary update.
+4. **Apply the change set.** Read the current Folio files at the approved paths and compare them with the private snapshots. Confirm the stable frontmatter `address` or `id` matches in each existing source/Folio pair, and approve replacing the Folio content with the source snapshot. The importer has no plan-only mode and writes during this step. Run it with `--mode refresh`. It creates paths that do not yet exist and replaces existing paths only when the stable identifier matches. Review the report and require zero failures, uncertain outcomes, unattempted paths, or validation findings.
+
+   ```bash
+   UPDATE_SNAPSHOT="/path/to/private/update-snapshot"
+   UPDATE_REPORT="/private/tmp/folio-update-report.json"
+
+   uv run --python 3.12 python scripts/import_folio_snapshot.py \
+     --endpoint "$MCP_ENDPOINT" \
+     --workspace "$WORKSPACE_IRI" \
+     --source-root "$UPDATE_SNAPSHOT" \
+     --mode refresh \
+     --report "$UPDATE_REPORT"
+   ```
+
+   The importer refuses to refresh an existing path when its stable `address` or `id` is absent or differs. It also refuses files above Folio's 1 MiB read limit. Pause those paths for a separately reviewed identity-safe update. Do not switch to `create` or `resume`, since those modes do not replace changed content.
+
+5. **Rebuild the complete projection.** Prepare and review a plan for the complete intended note set, including unchanged notes. The plan reads only paths listed in that manifest.
+
+   ```bash
+   FULL_MANIFEST="/path/to/reviewed-complete-path-list.txt"
+   FULL_PLAN="/private/tmp/folio-full-update-plan.json"
+   UPDATE_RUN_REPORT="/private/tmp/folio-full-update-report.json"
+
+   uv run --python 3.12 python scripts/folio_bulk_load.py \
+     --vault-root "$VAULT_ROOT" \
+     --manifest "$FULL_MANIFEST" \
+     --plan "$FULL_PLAN"
+
+   # Review the plan before executing it.
+   uv run --python 3.12 python scripts/folio_bulk_load.py \
+     --vault-root "$VAULT_ROOT" \
+     --manifest "$FULL_MANIFEST" \
+     --plan "$FULL_PLAN" \
+     --endpoint "$MCP_ENDPOINT" \
+     --workspace-iri "$WORKSPACE_IRI" \
+     --resume \
+     --refresh-projection \
+     --execute \
+     --report "$UPDATE_RUN_REPORT"
+   ```
+
+   Because the changed files have already been refreshed, `--resume` verifies them and unchanged files against the current source snapshot. It then rebuilds the path-to-IRI map and wikilink projection from the full set.
+6. **Verify and close.** Require exact readbacks, complete path-to-IRI coverage, zero ID drift, the expected projection count and resolution statuses, and no new warning or violation findings. Keep the existing workspace selected only after these checks pass. Stop the daemon and unset its token.
+
+For notes with no stable source identifier, the current snapshot importer cannot safely update an existing path. The current documented procedure leaves those cases unresolved pending an identity-safe update method. Renames and deletions also need a separately reviewed workflow.
+
 Stop the daemon after the run and unset the token:
 
 ```bash
