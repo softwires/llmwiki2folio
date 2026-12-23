@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Import an approved Markdown snapshot into a selected Folio workspace.
+"""Create, refresh, or resume an approved Markdown snapshot in Folio.
 
-This creates files only. Existing paths are reported as failed imports and are
-never replaced. Each Folio write commits separately, so the JSON report lists
-every committed, failed, uncertain, and unattempted path.
+Each Folio write commits separately, so the JSON report lists every committed,
+failed, uncertain, and unattempted path.
 """
 
 from __future__ import annotations
@@ -15,13 +14,14 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 try:
-    from .collect_folio_inventory import load_notes
+    from .collect_folio_inventory import load_notes, note_title
     from .folio_mcp_client import FolioMcpClient, FolioMcpError
     from .verify_folio_snapshot import without_generated_id
 except ImportError:
-    from collect_folio_inventory import load_notes
+    from collect_folio_inventory import load_notes, note_title
     from folio_mcp_client import FolioMcpClient, FolioMcpError
     from verify_folio_snapshot import without_generated_id
 
@@ -49,7 +49,7 @@ def load_snapshot(source_root: Path, path_prefix: str) -> list[dict[str, str]]:
     return records
 
 
-def prepare_workspace(client: FolioMcpClient, workspace_iri: str) -> None:
+def prepare_workspace(client: FolioMcpClient, workspace_iri: str) -> str:
     client.initialize()
     client.read_start_here()
     workspaces = client.call_tool("list_workspaces", {}).get("workspaces", [])
@@ -67,6 +67,10 @@ def prepare_workspace(client: FolioMcpClient, workspace_iri: str) -> None:
     if drift:
         paths = [item.get("path", "(unknown path)") for item in drift]
         raise FolioMcpError("Folio reports ID drift. Repair and rerun before import. " + ", ".join(paths))
+    base_iri = sem_package.get("baseIRI")
+    if not isinstance(base_iri, str) or not base_iri:
+        raise FolioMcpError("selected workspace sem.json has no valid baseIRI")
+    return base_iri
 
 
 def stable_identifier(content: str) -> tuple[str, str] | None:
@@ -79,12 +83,39 @@ def stable_identifier(content: str) -> tuple[str, str] | None:
     return (field, value) if field and value else None
 
 
-def existing_snapshot_paths(client: FolioMcpClient, notes: list[dict[str, str]]) -> set[str]:
+def path_identifier(path: str) -> tuple[str, str]:
+    if not path.endswith(".md"):
+        raise ValueError(f"workspace note path must end in .md: {path}")
+    return ("id", "/" + path.removesuffix(".md"))
+
+
+def resource_iri(client: FolioMcpClient, path: str, title: str) -> str:
+    result = client.call_tool("find_resources", {"text": title, "limit": 20})
+    matches = {
+        row.get("iri")
+        for row in result.get("resources", [])
+        if row.get("path") == path and row.get("iri")
+    }
+    if len(matches) != 1:
+        raise FolioMcpError(f"cannot identify exactly one Folio resource at {path!r}: {sorted(matches)}")
+    return next(iter(matches))
+
+
+def expected_path_iri(base_iri: str, path: str) -> str:
+    return base_iri.rstrip("/") + "/" + quote(path.removesuffix(".md"), safe="/")
+
+
+def existing_snapshot_paths(
+    client: FolioMcpClient,
+    notes: list[dict[str, str]],
+    base_iri: str,
+) -> dict[str, str]:
     result = client.call_tool("glob_files", {"patterns": "**/*.md", "limit": 2000})
     if result.get("truncated"):
         raise FolioMcpError("workspace Markdown inventory was truncated; refusing refresh")
     existing = {item.get("path") for item in result.get("matches", []) if item.get("type") == "file"}
     overlapping = sorted(existing.intersection(note["path"] for note in notes))
+    iris: dict[str, str] = {}
     for path in overlapping:
         try:
             current = client.call_tool("read_file", {"path": path}).get("content")
@@ -95,13 +126,23 @@ def existing_snapshot_paths(client: FolioMcpClient, notes: list[dict[str, str]])
         target = next(note for note in notes if note["path"] == path)
         current_address = stable_identifier(current)
         snapshot_address = stable_identifier(target["content"])
-        if not snapshot_address or current_address != snapshot_address:
+        current_iri = resource_iri(client, path, note_title(current, path))
+        if snapshot_address and current_address != snapshot_address:
             raise FolioMcpError(
-                f"stable address mismatch at {path}; existing={current_address!r}, snapshot={snapshot_address!r}"
+                f"stable identity mismatch at {path}; existing={current_address!r}, "
+                f"expected={snapshot_address!r}"
             )
+        if not snapshot_address:
+            expected_iri = expected_path_iri(base_iri, path)
+            if current_address not in {None, path_identifier(path)} or current_iri != expected_iri:
+                raise FolioMcpError(
+                    f"path identity mismatch at {path}; existing_id={current_address!r}, "
+                    f"existing_iri={current_iri!r}, expected_iri={expected_iri!r}"
+                )
+        iris[path] = current_iri
         if len(current.encode("utf-8")) > FOLIO_READ_LIMIT_BYTES:
             raise FolioMcpError(f"cannot safely refresh {path}; Folio read_file is limited to 1 MiB")
-    return overlapping
+    return iris
 
 
 def matching_resume_paths(client: FolioMcpClient, notes: list[dict[str, str]]) -> set[str]:
@@ -131,12 +172,15 @@ def import_snapshot(
     notes: list[dict[str, str]],
     mode: str = "create",
 ) -> dict[str, Any]:
-    prepare_workspace(client, workspace_iri)
+    base_iri = prepare_workspace(client, workspace_iri)
     if mode == "refresh":
-        existing = existing_snapshot_paths(client, notes)
+        existing_iris = existing_snapshot_paths(client, notes, base_iri)
+        existing = set(existing_iris)
     elif mode == "resume":
+        existing_iris = {}
         existing = matching_resume_paths(client, notes)
     else:
+        existing_iris = {}
         existing = set()
     results: list[dict[str, Any]] = []
     for index, note in enumerate(notes):
@@ -183,6 +227,48 @@ def import_snapshot(
             "status": status,
             "etag": result.get("etag"),
         }
+        try:
+            readback = client.call_tool("read_file", {"path": path}).get("content")
+        except FolioMcpError as exc:
+            readback = None
+            entry["status"] = "committed_unvalidated"
+            entry["error"] = f"Folio committed the file but readback failed: {exc}"
+        expected_identifier = stable_identifier(note["content"])
+        if not isinstance(readback, str):
+            if "error" not in entry:
+                entry["status"] = "committed_unvalidated"
+                entry["error"] = "Folio committed the file but returned no text on readback"
+        elif expected_identifier and stable_identifier(readback) != expected_identifier:
+            entry["status"] = "committed_unvalidated"
+            entry["error"] = (
+                "Folio committed the file but its stable identity changed on readback: "
+                f"expected={expected_identifier!r}, observed={stable_identifier(readback)!r}"
+            )
+        elif not expected_identifier and stable_identifier(readback) not in {None, path_identifier(path)}:
+            entry["status"] = "committed_unvalidated"
+            entry["error"] = (
+                "Folio committed the file but returned an unexpected path identity: "
+                f"{stable_identifier(readback)!r}"
+            )
+        elif without_generated_id(readback, path) != note["content"]:
+            entry["status"] = "committed_unvalidated"
+            entry["error"] = "Folio committed the file but readback differs from the reviewed snapshot"
+        if entry["status"] != "committed_unvalidated":
+            try:
+                observed_iri = resource_iri(client, path, note_title(note["content"], path))
+                previous_iri = existing_iris.get(path)
+                expected_iri = previous_iri
+                if expected_iri is None and not expected_identifier:
+                    expected_iri = expected_path_iri(base_iri, path)
+                if expected_iri is not None and observed_iri != expected_iri:
+                    entry["status"] = "committed_unvalidated"
+                    entry["error"] = (
+                        "Folio committed the file but its resource IRI changed: "
+                        f"expected={expected_iri!r}, observed={observed_iri!r}"
+                    )
+            except FolioMcpError as exc:
+                entry["status"] = "committed_unvalidated"
+                entry["error"] = f"Folio committed the file but IRI readback failed: {exc}"
         content_bytes = note["content"].encode("utf-8")
         if len(content_bytes) > FOLIO_READ_LIMIT_BYTES:
             entry["folio_read_limit_warning"] = (
@@ -190,7 +276,7 @@ def import_snapshot(
             )
         if finding_count:
             entry["validation"] = validation
-        elif status == "committed_unvalidated":
+        elif entry["status"] == "committed_unvalidated" and "error" not in entry:
             entry["error"] = "Folio committed the file but returned no validation impact"
         results.append(entry)
 
