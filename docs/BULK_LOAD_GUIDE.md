@@ -115,6 +115,42 @@ For an approved additive update, include the complete intended note set in the m
 
 Use this procedure after the normal source-wiki ingest has completed and its transaction report identifies the new or modified Markdown paths. The source workflow remains authoritative. Do not infer the update set by scanning the vault. Review and approve the exact Folio update paths before exporting them. Keep each batch within the limits above.
 
+### Prepare the update from the successful ingest result
+
+The ingest workflow's completed apply result includes `operation_type` and
+`changed_paths`. Use that result, along with the private complete-scope Folio
+manifest already used for the workspace, to prepare the delta. This helper
+reads the result and manifest only. It does not scan the vault or read note
+bodies. Put the new output directory outside both the source vault and this
+repository.
+
+```bash
+INGEST_RESULT="/private/path/to/completed-ingest-result.json"
+FULL_MANIFEST="/private/path/to/folio-complete-scope.mdpaths"
+POST_INGEST_DIR="/private/tmp/folio-post-ingest-OPERATION_ID"
+
+uv run --python 3.12 python scripts/prepare_post_ingest_update.py \
+  --ingest-result "$INGEST_RESULT" \
+  --full-manifest "$FULL_MANIFEST" \
+  --output-dir "$POST_INGEST_DIR" \
+  --vault-root "$VAULT_ROOT"
+```
+
+The helper accepts only a successful `ingest` transaction result. It writes
+owner-only batch manifests of at most 10 paths and a JSON summary. Review
+`update_paths` before any source export. These are paths changed by the ingest
+that already belong to Folio's complete scope. If `out_of_scope_markdown_paths`
+is non-empty, stop and review whether each path should be added to the complete
+scope manifest. Do not silently extend the scope. `other_changed_paths` records
+catalog, log, ledger, raw-capture, and other paths that are outside the
+complete-scope manifest. If `update_paths` is empty, the normal Folio note set
+has no eligible changes and the update can be skipped.
+
+Once the exact `update_paths` are approved, use each `delta-NNN.mdpaths` file
+for the export and refresh steps below. After all delta batches succeed,
+continue with the full-manifest projection rebuild and acceptance checks. A
+failed or interrupted wiki ingest never starts a Folio update.
+
 1. **Prepare the change set.** Include newly created and modified notes. Keep renames and deletions in a separate review because the importer does not remove old Folio files. Retain the complete intended Folio note set as a separate manifest for projection refresh and final verification.
 2. **Prepare the private snapshot.** Put the exact approved delta paths in a manifest, then create and materialize an export bundle outside the source vault, Git, and synchronized folders. Review its exact paths, sizes, and hashes. Keep each delta batch within the exporter and importer limits.
 
@@ -133,6 +169,7 @@ Use this procedure after the normal source-wiki ingest has completed and its tra
      --output "$UPDATE_SNAPSHOT"
    ```
 3. **Confirm destination identity.** Select the existing registered Folio workspace. Read its current identity and `baseIRI`, check for ID drift, and confirm the target paths correspond to the intended existing resources. An update reuses the registered workspace. Do not create another workspace just to apply an ordinary update.
+   Use the connected Folio MCP endpoint when it is available. If it is not, follow step 4 to start the headless daemon for this registered workspace and use its printed endpoint. Record whether the daemon was already running. Stop it after the update only when this run started it.
 4. **Apply the change set.** Read the current Folio files at the approved paths and compare them with the private snapshots. For source notes with `address` or `id`, confirm that identifier matches Folio's current copy. When the source has no identifier, the importer requires Folio's current resource IRI to match the configured `baseIRI` plus the URL-encoded workspace path without `.md`. It checks that this IRI remains the same after writing. Approve replacing each Folio copy with its source snapshot. The importer has no plan-only mode and writes during this step. Run it with `--mode refresh`. It creates paths that do not yet exist and replaces existing paths only after the identity check. Review the report and require zero failures, uncertain outcomes, unattempted paths, readback mismatches, or validation findings.
 
    ```bash

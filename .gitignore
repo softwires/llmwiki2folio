@@ -11,3 +11,7 @@ context.jsonld
 source-snapshot*/
 approved-paths*.txt
 private-paths*.mdpaths
+
+/archive/
+
+/AGENTS.md
