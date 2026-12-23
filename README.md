@@ -27,6 +27,7 @@ See [Dependencies and requirements](DEPENDENCIES.md). The Python tools use only 
 5. Review the report and require exact readbacks, a complete identity inventory, valid projection results, no ID drift, and no warning or violation findings.
 
 The detailed procedure, limits, and recovery guidance are in the [bulk-load guide](docs/BULK_LOAD_GUIDE.md).
+The guide also covers an optional vector-index readiness check before semantic retrieval evaluation.
 
 ## Plan an import
 

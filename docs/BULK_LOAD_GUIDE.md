@@ -119,3 +119,23 @@ unset FOLIO_AUTH_TOKEN
 - The daemon is stopped after the run.
 
 Promotion or regular MCP-session selection is a separate decision. Keep the candidate isolated until the acceptance checks pass.
+
+## Optional semantic retrieval check
+
+Semantic retrieval is separate from loading and projection. Folio embeddings are configured per workspace. After selecting a model or starting a daemon, give the workspace's vector index time to become ready before judging retrieval quality.
+
+While indexing is underway, `search` can return `mode: keyword` even when the request asks for semantic or hybrid search. A vector readiness query can report that the model is indexing `0 of 0 chunks` during startup. These responses mean the semantic index is not ready yet. Keep the same workspace selected and retry the readiness query. Do not treat a keyword fallback as a completed semantic search test.
+
+Run this read-only SPARQL probe through Folio and retry it if Folio reports that the model is off, indexing, or otherwise unavailable:
+
+```sparql
+PREFIX vec: <https://pkg.semvia.io/semvia/core/vector#>
+SELECT ?document ?score WHERE {
+  ?hit vec:query "synthetic retrieval readiness probe" ;
+       vec:limit 1 ;
+       vec:document ?document ;
+       vec:score ?score .
+}
+```
+
+After the probe succeeds, run the reviewed query set and inspect the returned `mode` along with result paths. The mode field reports what Folio actually ran. A `keyword` mode means semantic results were unavailable. Use the same workspace and model for comparisons.
