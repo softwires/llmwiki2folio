@@ -57,8 +57,8 @@ Do not commit note bodies, source snapshots, private path manifests, local Folio
 
 ## Licensing
 
-- Source code: PolyForm Noncommercial License 1.0.0.
-- Creative assets: Creative Commons BY-NC 4.0.
+- Source code: [PolyForm Noncommercial License 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.txt).
+- Creative assets: [Creative Commons BY-NC 4.0](LICENSES/CC-BY-NC-4.0.txt).
 
 Personal and noncommercial use is permitted. Commercial use requires prior written permission
 from the copyright holder.
