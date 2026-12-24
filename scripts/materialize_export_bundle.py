@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Expand a validated candidate-export JSON bundle into a private temp snapshot.
 
-This helper writes only under /private/tmp. It does not access the source vault
-or mutate a Folio workspace. Every path, size, and source hash is checked
-before the snapshot is created.
+This helper writes only under the system temporary directory. It does not
+access the source vault or mutate a Folio workspace. Every path, size, and
+source hash is checked before the snapshot is created.
 """
 
 from __future__ import annotations
@@ -14,12 +14,13 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 
 EXPECTED_FORMAT = "folio-candidate-export.v1"
-TEMP_ROOT = Path("/private/tmp").resolve()
+TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
 MAX_FILES = 10
 MAX_BYTES = 2 * 1024 * 1024
 
@@ -83,7 +84,7 @@ def materialize(bundle_path: Path, output_root: Path) -> dict[str, Any]:
         raise ValueError("output directory already exists")
     output_root = output_root.resolve(strict=False)
     if output_root == TEMP_ROOT or not output_root.is_relative_to(TEMP_ROOT):
-        raise ValueError("output directory must be a new path under /private/tmp")
+        raise ValueError(f"output directory must be a new path under {TEMP_ROOT}")
     files, total_bytes = load_bundle(bundle_path)
     output_root.mkdir(mode=0o700)
     try:
@@ -110,7 +111,12 @@ def materialize(bundle_path: Path, output_root: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True, help="candidate-export JSON bundle")
-    parser.add_argument("--output", type=Path, required=True, help="new snapshot directory under /private/tmp")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="new snapshot directory under the system temporary directory",
+    )
     args = parser.parse_args()
     try:
         result = materialize(args.bundle, args.output)

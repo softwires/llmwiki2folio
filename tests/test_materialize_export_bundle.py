@@ -12,7 +12,7 @@ from scripts.materialize_export_bundle import materialize
 
 class MaterializeExportBundleTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory(dir="/private/tmp")
+        self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.bundle_path = self.root / "bundle.json"
         self.output = self.root / "snapshot"

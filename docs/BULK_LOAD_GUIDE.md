@@ -127,7 +127,7 @@ repository.
 ```bash
 INGEST_RESULT="/private/path/to/completed-ingest-result.json"
 FULL_MANIFEST="/private/path/to/folio-complete-scope.mdpaths"
-POST_INGEST_DIR="/private/tmp/folio-post-ingest-OPERATION_ID"
+POST_INGEST_DIR="${TMPDIR:-/tmp}/folio-post-ingest-OPERATION_ID"
 
 uv run --python 3.12 python scripts/prepare_post_ingest_update.py \
   --ingest-result "$INGEST_RESULT" \
@@ -156,8 +156,8 @@ failed or interrupted wiki ingest never starts a Folio update.
 
    ```bash
    DELTA_MANIFEST="/path/to/reviewed-update-paths.txt"
-   UPDATE_BUNDLE="/private/tmp/folio-update-bundle.json"
-   UPDATE_SNAPSHOT="/private/tmp/folio-update-snapshot"
+   UPDATE_BUNDLE="${TMPDIR:-/tmp}/folio-update-bundle.json"
+   UPDATE_SNAPSHOT="${TMPDIR:-/tmp}/folio-update-snapshot"
 
    uv run --python 3.12 python scripts/export_candidates.py \
      --vault "$VAULT_ROOT" \
@@ -173,7 +173,7 @@ failed or interrupted wiki ingest never starts a Folio update.
 4. **Apply the change set.** Read the current Folio files at the approved paths and compare them with the private snapshots. For source notes with `address` or `id`, confirm that identifier matches Folio's current copy. When the source has no identifier, the importer requires Folio's current resource IRI to match the configured `baseIRI` plus the URL-encoded workspace path without `.md`. It checks that this IRI remains the same after writing. Approve replacing each Folio copy with its source snapshot. The importer has no plan-only mode and writes during this step. Run it with `--mode refresh`. It creates paths that do not yet exist and replaces existing paths only after the identity check. Review the report and require zero failures, uncertain outcomes, unattempted paths, readback mismatches, or validation findings.
 
    ```bash
-   UPDATE_REPORT="/private/tmp/folio-update-report.json"
+   UPDATE_REPORT="${TMPDIR:-/tmp}/folio-update-report.json"
 
    uv run --python 3.12 python scripts/import_folio_snapshot.py \
      --endpoint "$ENDPOINT" \
@@ -189,8 +189,8 @@ failed or interrupted wiki ingest never starts a Folio update.
 
    ```bash
    FULL_MANIFEST="/path/to/reviewed-complete-path-list.txt"
-   FULL_PLAN="/private/tmp/folio-full-update-plan.json"
-   UPDATE_RUN_REPORT="/private/tmp/folio-full-update-report.json"
+   FULL_PLAN="${TMPDIR:-/tmp}/folio-full-update-plan.json"
+   UPDATE_RUN_REPORT="${TMPDIR:-/tmp}/folio-full-update-report.json"
 
    uv run --python 3.12 python scripts/folio_bulk_load.py \
      --vault-root "$VAULT_ROOT" \
