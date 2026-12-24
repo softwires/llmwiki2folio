@@ -55,8 +55,14 @@ uv run --python 3.12 python -m unittest discover -s tests
 
 Do not commit note bodies, source snapshots, private path manifests, local Folio configuration, workspace identifiers, authentication tokens, or generated run reports. Treat plans and reports as potentially sensitive because they may contain local paths and stable note identifiers. See [Data handling](docs/DATA_HANDLING.md).
 
-## License
+## Licensing
 
-No license is included yet. Public visibility alone does not grant permission to reuse the code.
+- Source code: PolyForm Noncommercial License 1.0.0.
+- Creative assets: Creative Commons BY-NC 4.0.
+
+Personal and noncommercial use is permitted. Commercial use requires prior written permission
+from the copyright holder.
+
+For commercial licensing, please contact the author.
 
 The reusable [Folio wiki skill](docs/FOLIO_WIKI_SKILL.md) helps an assistant choose semantic search for prose questions and SPARQL for exact graph questions. It adapts to the selected workspace's own schema and documents installation and usage examples.
