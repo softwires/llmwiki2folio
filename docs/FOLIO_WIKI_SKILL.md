@@ -22,6 +22,28 @@ relying on vocabulary or identifiers.
 The skill is read-only. It does not configure embeddings, change a workspace,
 or modify source notes.
 
+## Server lifecycle
+
+When Folio MCP tools are already connected, the skill uses that server and
+leaves it running. It never stops a server it did not start.
+
+For a CLI-only session, the skill checks `folio daemon status` in the selected
+workspace before starting anything. It reuses a running daemon. If the daemon
+is `mid-shutdown`, it waits up to 30 seconds for the state to clear and avoids
+starting a second server while the first is still stopping. When the daemon is
+absent, the skill can use this repository's
+[`scripts/folio-mcp-daemon.sh`](../scripts/folio-mcp-daemon.sh) helper.
+If the helper reports that a daemon is already running, it is treated as
+unowned and left running.
+
+Starting the helper requires a registered workspace path and an authentication
+token of at least 32 characters. Keep the token in a private, persistent shell
+session for the whole query. The skill stops and verifies the daemon only when
+it started that daemon, then clears the token. If it did not start the daemon,
+it leaves it running. Starting a daemon does not dynamically add MCP tools to
+an existing chat connection, so CLI-only sessions use Folio CLI operations
+after startup.
+
 ## Install
 
 Copy `skills/folio-wiki/SKILL.md` into the skills directory used by your
@@ -31,7 +53,9 @@ skill directory and preserve the `SKILL.md` filename and frontmatter. Restart
 or refresh the assistant if it only discovers skills at startup.
 
 The assistant also needs access to a Folio MCP server or the Folio CLI and a
-selected workspace. The skill does not install Folio or create a connection.
+selected workspace. CLI-only lifecycle management also requires the Folio
+daemon commands and, when this repository helper is used, `openssl`. The skill
+does not install Folio or create a connection.
 See [Dependencies and requirements](../DEPENDENCIES.md) for the project's
 Folio assumptions.
 
