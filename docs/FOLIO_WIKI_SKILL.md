@@ -1,7 +1,7 @@
-# Folio query skill
+# Folio wiki skill
 
 This repository includes a reusable assistant skill at
-[`skills/folio-llm/SKILL.md`](../skills/folio-llm/SKILL.md). It helps an
+[`skills/folio-wiki/SKILL.md`](../skills/folio-wiki/SKILL.md). It helps an
 assistant choose between Folio semantic text search and read-only SPARQL based
 on the user's question. It works across Folio workspaces by requiring the
 assistant to inspect each selected workspace's own guidance and schema before
@@ -24,9 +24,9 @@ or modify source notes.
 
 ## Install
 
-Copy `skills/folio-llm/SKILL.md` into the skills directory used by your
-assistant, under a folder named `folio-llm`. For Codex, the user-level path is
-`~/.codex/skills/folio-llm/SKILL.md`. For another assistant, use its documented
+Copy `skills/folio-wiki/SKILL.md` into the skills directory used by your
+assistant, under a folder named `folio-wiki`. For Codex, the user-level path is
+`~/.codex/skills/folio-wiki/SKILL.md`. For another assistant, use its documented
 skill directory and preserve the `SKILL.md` filename and frontmatter. Restart
 or refresh the assistant if it only discovers skills at startup.
 

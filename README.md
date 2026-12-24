@@ -59,4 +59,4 @@ Do not commit note bodies, source snapshots, private path manifests, local Folio
 
 No license is included yet. Public visibility alone does not grant permission to reuse the code.
 
-The reusable [Folio query skill](docs/FOLIO_LLM_SKILL.md) helps an assistant choose semantic search for prose questions and SPARQL for exact graph questions. It adapts to the selected workspace's own schema and documents installation and usage examples.
+The reusable [Folio wiki skill](docs/FOLIO_WIKI_SKILL.md) helps an assistant choose semantic search for prose questions and SPARQL for exact graph questions. It adapts to the selected workspace's own schema and documents installation and usage examples.

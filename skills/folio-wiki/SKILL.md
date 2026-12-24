@@ -1,9 +1,9 @@
 ---
-name: folio-llm
+name: folio-wiki
 description: Search a selected Folio workspace from natural-language questions, choosing semantic text search or read-only SPARQL based on whether the question concerns prose or graph structure. Use for Folio workspace queries.
 ---
 
-# Search and query Folio
+# Search and query a Folio wiki
 
 Use the user's question to choose one primary query route. Keep the work
 read-only. Do not write, repair, rename, delete, or change workspace settings.
